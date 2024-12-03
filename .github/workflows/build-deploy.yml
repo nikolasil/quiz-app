@@ -1,0 +1,51 @@
+name: Build and Deploy Flutter Docker Image to EC2
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Checkout the repository
+      - uses: actions/checkout@v3
+
+      # Step 2: Set up QEMU for cross-platform builds
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      # Step 3: Set up Docker Buildx
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      # Step 4: Log in to Docker Hub
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Step 5: Build the Docker image for the Flutter app
+      - name: Build the Docker image
+        run: docker buildx build --platform linux/arm64/v8 . --load --file Dockerfile --tag nikolasil/quiz-app:latest
+
+      # Step 6: Push the Docker image to Docker Hub
+      - name: Push Docker image to Docker Hub
+        run: docker push nikolasil/quiz-app:latest
+
+      # Step 7: Deploy the Docker image to EC2
+      - name: Connect to EC2 instance and deploy
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: 44.200.151.12
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_PRIVATE_KEY }}
+          script: |
+            sudo docker stop quiz-app || true
+            sudo docker rm quiz-app || true
+            sudo docker pull nikolasil/quiz-app:latest || true
+            sudo docker run -d --name quiz-app -p 3000:80 nikolasil/flutter-app:latest
