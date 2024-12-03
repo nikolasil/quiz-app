@@ -2,9 +2,9 @@ name: Build and Deploy Flutter Docker Image to EC2
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "master" ]
+    branches: [ "main" ]
 
 jobs:
   build-deploy:
