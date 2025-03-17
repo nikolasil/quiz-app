@@ -12,7 +12,7 @@ class QuestionDetailScreen extends StatelessWidget {
     this.selectedOption,
   });
 
-  Future<Statistics> _loadStatistics() async {
+  static Future<Statistics> _loadStatistics() async {
     Statistics statistics = Statistics(wrongAnswers: {}, correctAnswers: {});
     await statistics.loadStatistics();
     return statistics;
@@ -20,12 +20,17 @@ class QuestionDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Question Detail')),
+      appBar: AppBar(
+        title: const Text('Question Detail'),
+        backgroundColor: theme.colorScheme.primary,
+      ),
       body: FutureBuilder<Statistics>(
         future: _loadStatistics(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -51,10 +56,9 @@ class QuestionDetailScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   if (question.tags.isNotEmpty) ...[
-                    const Text(
+                    Text(
                       'Tags:',
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -63,79 +67,114 @@ class QuestionDetailScreen extends StatelessWidget {
                       children: question.tags.map((tag) {
                         return Chip(
                           label: Text(tag),
-                          backgroundColor: Colors.blue.shade100,
-                          labelStyle: const TextStyle(color: Colors.blue),
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          labelStyle: TextStyle(
+                            color: theme.colorScheme.onPrimaryContainer,
+                          ),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 16),
                   ],
-                  const Text(
+                  Text(
                     'Question:',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     question.questionText,
-                    style: const TextStyle(fontSize: 18),
+                    style: theme.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 16),
-                  if (selectedOption != null)
+                  if (question.hint != null) ...[
                     Row(
                       children: [
-                        const Icon(Icons.close, color: Colors.red),
+                        const Icon(Icons.lightbulb_outline,
+                            color: Colors.orange),
                         const SizedBox(width: 8),
-                        Flexible(
+                        Text(
+                          'Hint:',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12.0),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceVariant,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        question.hint!,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (selectedOption != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.close, color: theme.colorScheme.error),
+                        const SizedBox(width: 8),
+                        Expanded(
                           child: Text(
                             'Your Answer: $selectedOption',
-                            style: const TextStyle(
-                                fontSize: 18, color: Colors.red),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   const SizedBox(height: 16),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle, color: Colors.green),
+                      Icon(Icons.check_circle,
+                          color: theme.colorScheme.secondary),
                       const SizedBox(width: 8),
-                      Flexible(
+                      Expanded(
                         child: Text(
                           'Correct Answer: ${question.correctAnswer}',
-                          style: const TextStyle(
-                            fontSize: 18,
+                          style: theme.textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.green,
+                            color: theme.colorScheme.secondary,
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Statistics:',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Chip(
                         label: Text('Correct: $correctCount'),
-                        backgroundColor: Colors.green.shade100,
-                        labelStyle: const TextStyle(color: Colors.green),
+                        backgroundColor: theme.colorScheme.secondaryContainer,
+                        labelStyle: TextStyle(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Chip(
                         label: Text('Wrong: $wrongCount'),
-                        backgroundColor: Colors.red.shade100,
-                        labelStyle: const TextStyle(color: Colors.red),
+                        backgroundColor: theme.colorScheme.errorContainer,
+                        labelStyle: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Options:',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   ListView.builder(
@@ -144,12 +183,13 @@ class QuestionDetailScreen extends StatelessWidget {
                     itemCount: question.options.length,
                     itemBuilder: (context, index) {
                       String option = question.options[index];
-                      Color optionColor;
+                      Color? optionColor;
 
                       if (option == selectedOption) {
-                        optionColor = Colors.red.withOpacity(0.1);
+                        optionColor = theme.colorScheme.error.withOpacity(0.1);
                       } else if (option == question.correctAnswer) {
-                        optionColor = Colors.green.withOpacity(0.1);
+                        optionColor =
+                            theme.colorScheme.secondary.withOpacity(0.1);
                       } else {
                         optionColor = Colors.transparent;
                       }
@@ -163,7 +203,7 @@ class QuestionDetailScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(8),
                         child: Text(
                           option,
-                          style: const TextStyle(fontSize: 16),
+                          style: theme.textTheme.bodyMedium,
                         ),
                       );
                     },

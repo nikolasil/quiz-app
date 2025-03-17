@@ -21,4 +21,14 @@ class LocalStorageService {
       return [];
     }
   }
+
+  static Future<void> saveThemePreference(bool isDark) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isDarkMode', isDark);
+  }
+
+  static Future<bool?> getThemePreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('isDarkMode');
+  }
 }

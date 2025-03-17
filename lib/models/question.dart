@@ -1,10 +1,11 @@
 class Question {
-  final String id; // Added id field
+  final String id;
   final String questionText;
   final List<String> options;
   final String correctAnswer;
   final String? imageUrl;
-  final List<String> tags; // Added tags field
+  final List<String> tags;
+  final String? hint; // New hint field
 
   Question({
     required this.id,
@@ -12,7 +13,8 @@ class Question {
     required this.options,
     required this.correctAnswer,
     this.imageUrl,
-    required this.tags, // Initialize tags
+    required this.tags,
+    this.hint, // Initialize hint
   });
 
   // Convert a Question object to a Map (JSON)
@@ -23,7 +25,8 @@ class Question {
       'options': options,
       'correctAnswer': correctAnswer,
       'imageUrl': imageUrl,
-      'tags': tags, // Include tags in the JSON
+      'tags': tags,
+      'hint': hint, // Add hint to JSON
     };
   }
 
@@ -35,8 +38,8 @@ class Question {
       options: List<String>.from(json['options']),
       correctAnswer: json['correctAnswer'],
       imageUrl: json['imageUrl'],
-      tags: List<String>.from(
-          json['tags'] ?? []), // Extract tags from JSON or use empty list
+      tags: List<String>.from(json['tags'] ?? []),
+      hint: json['hint'], // Extract hint from JSON
     );
   }
 }

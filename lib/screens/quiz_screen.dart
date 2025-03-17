@@ -21,7 +21,9 @@ class _QuizScreenState extends State<QuizScreen> {
   int questionsPerRound = 5;
   int correctAnswerCountInThisRound = 0;
   bool isInfoExpanded = false;
-  int totalRounds = 1; // NEW
+  int totalRounds = 1;
+  bool buttonsDisabled = false;
+  bool showHint = false;
 
   Map<String, String> userAnswers = {};
   Statistics statistics = Statistics(wrongAnswers: {}, correctAnswers: {});
@@ -33,7 +35,6 @@ class _QuizScreenState extends State<QuizScreen> {
     _loadStatistics();
   }
 
-  @override
   void _loadQuestions() async {
     ApiService apiService = ApiService();
     LocalStorageService localStorageService = LocalStorageService();
@@ -48,7 +49,6 @@ class _QuizScreenState extends State<QuizScreen> {
       await localStorageService.saveQuestions(fetchedQuestions);
     }
 
-    // Filter questions based on selectedTags
     List<Question> filteredQuestions = fetchedQuestions.where((q) {
       return q.tags.any((tag) => widget.selectedTags.contains(tag));
     }).toList();
@@ -65,32 +65,38 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _onAnswerSelected(String selectedAnswer) {
+    if (buttonsDisabled) return;
+
+    setState(() {
+      buttonsDisabled = true;
+    });
+
     Question currentQuestion = questions[currentQuestionIndex];
     userAnswers[currentQuestion.id] = selectedAnswer;
 
     if (selectedAnswer == currentQuestion.correctAnswer) {
-      setState(() {
-        correctAnswerCountInThisRound++;
-        statistics.correctAnswers[currentQuestion.id] =
-            (statistics.correctAnswers[currentQuestion.id] ?? 0) + 1;
-      });
+      correctAnswerCountInThisRound++;
+      statistics.correctAnswers[currentQuestion.id] =
+          (statistics.correctAnswers[currentQuestion.id] ?? 0) + 1;
     } else {
-      setState(() {
-        statistics.wrongAnswers[currentQuestion.id] =
-            (statistics.wrongAnswers[currentQuestion.id] ?? 0) + 1;
-      });
+      statistics.wrongAnswers[currentQuestion.id] =
+          (statistics.wrongAnswers[currentQuestion.id] ?? 0) + 1;
     }
 
     statistics.saveStatistics();
 
-    if (currentQuestionIndex + 1 < questionsPerRound * round &&
-        currentQuestionIndex + 1 < questions.length) {
-      setState(() {
-        currentQuestionIndex++;
-      });
-    } else {
-      _showRoundCompletedDialog();
-    }
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (currentQuestionIndex + 1 < questionsPerRound * round &&
+          currentQuestionIndex + 1 < questions.length) {
+        setState(() {
+          currentQuestionIndex++;
+          buttonsDisabled = false;
+          showHint = false;
+        });
+      } else {
+        _showRoundCompletedDialog();
+      }
+    });
   }
 
   void _showRoundCompletedDialog() {
@@ -110,120 +116,79 @@ class _QuizScreenState extends State<QuizScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                    'Your score: $correctAnswerCountInThisRound/${userAnswers.length}'),
+                    'Your score: $correctAnswerCountInThisRound/${answeredQuestions.length}'),
                 const SizedBox(height: 16),
                 const Text('Review Questions:'),
-                answeredQuestions.isNotEmpty
-                    ? Column(
-                        children: answeredQuestions.map((q) {
-                          String? selectedOption = userAnswers[q.id];
-                          bool isCorrect = selectedOption == q.correctAnswer;
+                ...answeredQuestions.map((q) {
+                  String? selectedOption = userAnswers[q.id];
+                  bool isCorrect = selectedOption == q.correctAnswer;
 
-                          return Column(
-                            children: [
-                              ListTile(
-                                title: Text(
-                                  '${q.id}: ${q.questionText}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Your Answer: $selectedOption',
-                                      style: TextStyle(
-                                        color: isCorrect
-                                            ? Colors.green
-                                            : Colors.red,
-                                      ),
-                                    ),
-                                    if (!isCorrect)
-                                      Text(
-                                        'Correct Answer: ${q.correctAnswer}',
-                                        style: const TextStyle(
-                                            color: Colors.green),
-                                      ),
-                                  ],
-                                ),
-                                trailing: const Icon(Icons.arrow_forward),
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          QuestionDetailScreen(
-                                              question: q,
-                                              selectedOption: !isCorrect
-                                                  ? selectedOption
-                                                  : null),
-                                    ),
-                                  );
-                                },
+                  return Column(
+                    children: [
+                      ListTile(
+                        title: Text(
+                          '${q.id}: ${q.questionText}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Your Answer: $selectedOption',
+                              style: TextStyle(
+                                color: isCorrect
+                                    ? Colors.green
+                                    : Theme.of(context).colorScheme.error,
                               ),
-                              const Divider(),
-                            ],
+                            ),
+                            if (!isCorrect)
+                              Text(
+                                'Correct Answer: ${q.correctAnswer}',
+                                style: TextStyle(
+                                  color:
+                                      Theme.of(context).colorScheme.secondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                        trailing: const Icon(Icons.arrow_forward),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => QuestionDetailScreen(
+                                question: q,
+                                selectedOption:
+                                    !isCorrect ? selectedOption : null,
+                              ),
+                            ),
                           );
-                        }).toList(),
-                      )
-                    : const Text(
-                        'All questions answered correctly!',
-                        style: TextStyle(color: Colors.green),
+                        },
                       ),
+                      const Divider(),
+                    ],
+                  );
+                }),
               ],
             ),
           ),
           actions: <Widget>[
-            if (isLastRound)
-              TextButton(
-                child: const Text('End'),
-                onPressed: () {
-                  Navigator.of(context).pop(); // Close dialog
-                  Navigator.of(context).pop(); // Go back to home
-                },
-              )
-            else
+            if (!isLastRound)
               TextButton(
                 child: const Text('Continue'),
                 onPressed: () {
-                  if (currentQuestionIndex + 1 < questions.length) {
-                    setState(() {
-                      round++;
-                      correctAnswerCountInThisRound = 0;
-                      currentQuestionIndex++;
-                      userAnswers.clear();
-                    });
-                    Navigator.of(context).pop();
-                  } else {
-                    _showAllQuestionsUsedDialog();
-                  }
+                  setState(() {
+                    round++;
+                    correctAnswerCountInThisRound = 0;
+                    currentQuestionIndex++;
+                    userAnswers.clear();
+                    buttonsDisabled = false;
+                    showHint = false;
+                  });
+                  Navigator.of(context).pop();
                 },
               ),
             TextButton(
-              child: const Text('Close'),
-              onPressed: () {
-                Navigator.of(context).pop(); // Close dialog
-                Navigator.of(context).pop(); // Go back to home
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-
-  void _showAllQuestionsUsedDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('All Questions answered!'),
-          content: const Text(
-              'You have completed all the available questions. You can restart the quiz to redo the questions!'),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('End quiz'),
+              child: const Text('End Quiz'),
               onPressed: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).pop();
@@ -244,15 +209,11 @@ class _QuizScreenState extends State<QuizScreen> {
           content: const Text('If you exit now, your progress will be lost.'),
           actions: <Widget>[
             TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(true); // Exit quiz
-              },
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Yes'),
             ),
             TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(false); // Stay in quiz
-              },
+              onPressed: () => Navigator.of(context).pop(false),
               child: const Text('No'),
             ),
           ],
@@ -264,6 +225,9 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     if (questions.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('Quiz')),
@@ -278,8 +242,6 @@ class _QuizScreenState extends State<QuizScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('Round $round'),
-          backgroundColor: Colors.blueAccent,
-          elevation: 4.0,
         ),
         body: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -296,17 +258,66 @@ class _QuizScreenState extends State<QuizScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 16.0),
                 child: Text(
                   currentQuestion.questionText,
-                  style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold),
+                  style: theme.textTheme.headlineSmall,
                 ),
               ),
               Column(
-                children: currentQuestion.options.map((option) {
-                  return ElevatedButton(
-                    onPressed: () => _onAnswerSelected(option),
-                    child: Text(option),
-                  );
-                }).toList(),
+                children: [
+                  ...currentQuestion.options.map((option) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4.0),
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: buttonsDisabled
+                            ? null
+                            : () => _onAnswerSelected(option),
+                        child: Text(option),
+                      ),
+                    );
+                  }).toList(),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.lightbulb_outline),
+                    label: const Text("Show Hint"),
+                    onPressed: () {
+                      setState(() {
+                        showHint = !showHint;
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.secondary,
+                      foregroundColor: colorScheme.onSecondary,
+                    ),
+                  ),
+                  if (showHint && currentQuestion.hint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12.0),
+                      child: Container(
+                        padding: const EdgeInsets.all(12.0),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceVariant,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline,
+                                color: Colors.orange),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                currentQuestion.hint!,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const Spacer(),
               GestureDetector(
@@ -317,12 +328,15 @@ class _QuizScreenState extends State<QuizScreen> {
                 },
                 child: Container(
                   padding: const EdgeInsets.all(8.0),
-                  color: Colors.blueGrey.shade100,
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
                   child: Row(
                     children: [
                       Icon(
                         isInfoExpanded ? Icons.expand_less : Icons.expand_more,
-                        color: Colors.blue,
+                        color: colorScheme.secondary,
                       ),
                       const SizedBox(width: 8),
                       const Text(
@@ -340,12 +354,12 @@ class _QuizScreenState extends State<QuizScreen> {
                     children: [
                       Text(
                         'Total Questions: ${questions.length}',
-                        style: const TextStyle(fontSize: 18),
+                        style: theme.textTheme.bodyLarge,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Progress: ${currentQuestionIndex + 1}/${questions.length}',
-                        style: const TextStyle(fontSize: 18),
+                        style: theme.textTheme.bodyLarge,
                       ),
                     ],
                   ),

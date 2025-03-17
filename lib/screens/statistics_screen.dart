@@ -8,7 +8,7 @@ class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
 
   @override
-  _StatisticsScreenState createState() => _StatisticsScreenState();
+  State<StatisticsScreen> createState() => _StatisticsScreenState();
 }
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
@@ -21,42 +21,37 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadStatistics();
-    _loadQuestions();
+    _initializeData();
   }
 
-  Future<void> _loadStatistics() async {
+  Future<void> _initializeData() async {
     await statistics.loadStatistics();
+    allQuestions = await LocalStorageService().loadQuestions();
 
-    // If there are no wrong answers, default to unanswered mode
-    if (statistics.wrongAnswers.isEmpty) {
+    if (statistics.wrongAnswers.isEmpty && statistics.correctAnswers.isEmpty) {
       sortMode = 'unanswered';
     }
 
-    setState(() {});
-  }
-
-  Future<void> _loadQuestions() async {
-    allQuestions = await LocalStorageService().loadQuestions();
     setState(() {
       isLoading = false;
     });
   }
 
   Future<void> _resetStatistics() async {
-    setState(() {
-      isResetting = true;
-    });
+    setState(() => isResetting = true);
 
     await statistics.resetStatistics();
 
     setState(() {
       isResetting = false;
-      sortMode = 'unanswered'; // <-- Switch to unanswered mode after reset
+      sortMode = 'unanswered';
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Statistics reset successfully')),
+      SnackBar(
+        content: const Text('Statistics reset successfully'),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+      ),
     );
   }
 
@@ -64,8 +59,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     bool? confirm = await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Reset'),
-        content: const Text('Are you sure you want to reset all statistics?'),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: Text('Confirm Reset',
+            style: Theme.of(context).textTheme.titleLarge),
+        content: Text('Are you sure you want to reset all statistics?',
+            style: Theme.of(context).textTheme.bodyMedium),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -86,116 +84,129 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasData = statistics.wrongAnswers.isNotEmpty ||
-        statistics.correctAnswers.isNotEmpty;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Statistics')),
+      appBar: AppBar(
+        title: const Text('Statistics'),
+        backgroundColor: theme.colorScheme.primary,
+      ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        backgroundColor: Colors.grey[200],
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          if (sortMode == 'wrong') {
-                            sortMode = 'correct';
-                          } else if (sortMode == 'correct') {
-                            sortMode = 'unanswered';
-                          } else {
-                            sortMode = 'wrong';
-                          }
-                        });
-                      },
-                      icon: Icon(
-                        sortMode == 'wrong'
-                            ? Icons.error
-                            : sortMode == 'correct'
-                                ? Icons.check_circle
-                                : Icons.help_outline,
-                        color: Colors.black,
-                      ),
-                      label: Text(
-                        sortMode == 'wrong'
-                            ? 'Sort: Most Wrongs'
-                            : sortMode == 'correct'
-                                ? 'Sort: Most Corrects'
-                                : 'Unanswered Questions',
-                        style: const TextStyle(color: Colors.black),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _getSortedQuestions().length,
-                    itemBuilder: (context, index) {
-                      Question question = _getSortedQuestions()[index];
-                      int wrongCount =
-                          statistics.wrongAnswers[question.id] ?? 0;
-                      int correctCount =
-                          statistics.correctAnswers[question.id] ?? 0;
-
-                      return Column(
-                        children: [
-                          ListTile(
-                            title: Text(
-                              question.questionText,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              sortMode == 'unanswered'
-                                  ? 'Unanswered'
-                                  : 'Wrong answers: $wrongCount | Correct answers: $correctCount',
-                            ),
-                            onTap: () async {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => QuestionDetailScreen(
-                                    question: question,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          const Divider(),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: ElevatedButton(
-                    onPressed: _confirmResetStatistics,
-                    child: isResetting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Reset Statistics'),
-                  ),
-                ),
+                _buildSortToggle(theme),
+                Expanded(child: _buildStatisticsList(theme)),
+                _buildResetButton(theme),
               ],
             ),
     );
   }
 
-  /// Get sorted list of questions based on the mode
+  Widget _buildSortToggle(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            backgroundColor: theme.colorScheme.surfaceVariant,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          onPressed: () {
+            setState(() {
+              if (sortMode == 'wrong') {
+                sortMode = 'correct';
+              } else if (sortMode == 'correct') {
+                sortMode = 'unanswered';
+              } else {
+                sortMode = 'wrong';
+              }
+            });
+          },
+          icon: Icon(
+            sortMode == 'wrong'
+                ? Icons.error
+                : sortMode == 'correct'
+                    ? Icons.check_circle
+                    : Icons.help_outline,
+            color: theme.colorScheme.onSurface,
+          ),
+          label: Text(
+            sortMode == 'wrong'
+                ? 'Sort: Most Wrongs'
+                : sortMode == 'correct'
+                    ? 'Sort: Most Corrects'
+                    : 'Unanswered Questions',
+            style: theme.textTheme.labelLarge,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatisticsList(ThemeData theme) {
+    final sortedQuestions = _getSortedQuestions();
+    return ListView.separated(
+      itemCount: sortedQuestions.length,
+      separatorBuilder: (context, index) => Divider(color: theme.dividerColor),
+      itemBuilder: (context, index) {
+        final question = sortedQuestions[index];
+        final wrongCount = statistics.wrongAnswers[question.id] ?? 0;
+        final correctCount = statistics.correctAnswers[question.id] ?? 0;
+
+        return ListTile(
+          title: Text(
+            question.questionText,
+            style: theme.textTheme.titleMedium,
+          ),
+          subtitle: Text(
+            sortMode == 'unanswered'
+                ? 'Unanswered'
+                : 'Wrong answers: $wrongCount | Correct answers: $correctCount',
+            style: theme.textTheme.bodySmall,
+          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => QuestionDetailScreen(
+                  question: question,
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildResetButton(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: ElevatedButton(
+        onPressed: _confirmResetStatistics,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: theme.colorScheme.primary,
+        ),
+        child: isResetting
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                'Reset Statistics',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onPrimary,
+                ),
+              ),
+      ),
+    );
+  }
+
   List<Question> _getSortedQuestions() {
     if (sortMode == 'unanswered') {
       return allQuestions
