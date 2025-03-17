@@ -52,7 +52,36 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
     setState(() {
       isResetting = false;
+      sortMode = 'unanswered'; // <-- Switch to unanswered mode after reset
     });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Statistics reset successfully')),
+    );
+  }
+
+  Future<void> _confirmResetStatistics() async {
+    bool? confirm = await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm Reset'),
+        content: const Text('Are you sure you want to reset all statistics?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _resetStatistics();
+    }
   }
 
   @override
@@ -151,9 +180,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: ElevatedButton(
-                    onPressed: _resetStatistics,
+                    onPressed: _confirmResetStatistics,
                     child: isResetting
-                        ? const CircularProgressIndicator()
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Text('Reset Statistics'),
                   ),
                 ),
